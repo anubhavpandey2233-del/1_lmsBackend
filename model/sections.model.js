@@ -22,7 +22,13 @@ const sectionsSchema = new mongoose.Schema({
         trim: true,
     },
 
-});
+},
+    {
+        timestamps: true,
+        versionKey: false,
+    }
+);
+
 
 const Sections = mongoose.model('Sections', sectionsSchema);
 
