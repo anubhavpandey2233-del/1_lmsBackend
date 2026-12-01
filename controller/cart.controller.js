@@ -50,6 +50,72 @@ const addCart = async (req, res) => {
     }
 };
 
+
+const getAllCart = async (req, res) => {
+    const cartData = await Carts.find()
+
+    try {
+        if (!cartData) {
+            return res.status(400).json({
+                success: false,
+                data: [],
+                message: "Data not fetched"
+            })
+        }
+
+        res.status(200).json({
+            success: true,
+            data: cartData,
+            message: "Data fetched"
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            data: [],
+            message: "Internal server error" + error.message
+        })
+    }
+}
+
+
+const deleteCart = async (req, res) => {
+    try {
+
+        console.log("req.params._idreq.params._id", req.params._id);
+
+
+        const delCart = await Carts.findByIdAndDelete(req.params._id)
+
+        if (!delCart) {
+            return res.status(400).json({
+                success: false,
+                data: null,
+                message: "Cart not deleted"
+            })
+        }
+        res.status(200).json({
+            success: true,
+            data: delCart,
+            message: "Cart deleted"
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            data: null,
+            message: "Internal server error" + error.message
+        })
+    }
+}
+
+
+
+
+
 module.exports = {
-    addCart
+    addCart,
+    getAllCart,
+    deleteCart
+
 }
