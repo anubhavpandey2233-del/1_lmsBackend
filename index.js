@@ -1,7 +1,7 @@
 const dns = require("node:dns");
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 require('dotenv').config()
-
+const cookieParser = require('cookie-parser')
 
 const express=require("express")
 const router =require("./routes/api/v1")
@@ -9,6 +9,7 @@ const mongoDBConnect = require('./db/mongodb')
 const cors = require('cors')
 
 const app = express()
+app.use(cookieParser())
 
 app.use('/public', express.static('public'));
 
