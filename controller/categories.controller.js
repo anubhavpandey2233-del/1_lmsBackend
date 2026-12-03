@@ -31,6 +31,9 @@ const getCategory = async (req, res) => {
 const getAllCategories = async (req, res) => {
     const CategoryData = await Categories.find()
 
+    console.log("useruserrrrrrrrr",req.user);
+    
+
     try {
         if (!CategoryData) {
             return res.status(400).json({

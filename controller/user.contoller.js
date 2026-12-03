@@ -1,6 +1,7 @@
 const Users = require("../model/user.model");
 const bcrypt = require("bcryptjs")
-const jwt = require("jsonwebtoken")
+const jwt = require("jsonwebtoken");
+const nodeMailer = require("../service/nodemailer");
 
 
 const register = async (req, res) => {
@@ -24,14 +25,17 @@ const register = async (req, res) => {
         const hashPassword = await bcrypt.hash(password, 10)
         console.log("hashPassword", hashPassword);
 
+        const otp = Math.floor(100000 + Math.random() * 900000);
 
-        const userData = await Users.create({ ...req.body, password: hashPassword })
+        const userData = await Users.create({ ...req.body, password: hashPassword, otp: otp })
+
+        await nodeMailer(process.env.APP_GMAIL, email, "Registraion Verification", `Your otp is:${otp}`)
 
         const uData = await Users.find({ email }).select("-password -isVerified")
 
         res.status(200).json({
             success: true,
-            data: uData,
+            data: userData,
             message: "User Created Successfully..."
         })
 
@@ -80,61 +84,60 @@ const generateToken = async (_id) => {
     }
 }
 
+// const generateNewTokens = async (req, res) => {
+//     try {
+//         const refreshTokenCookie = req.cookies.refreshToken
+//         console.log("generateNewTokens refreshToken", refreshTokenCookie);
 
-const generateNewTokens = async (req, res) => {
-    try {
-        const refreshTokenCookie = req.cookies.refreshToken
-        console.log("generateNewTokens refreshToken", refreshTokenCookie);
+//         //https://mattermost.com/blog/json-web-token-jwt-authentication-in-nodejs-applications/
 
-        //https://mattermost.com/blog/json-web-token-jwt-authentication-in-nodejs-applications/
+//         if (!refreshTokenCookie) {
+//             return res.status(400).json({
+//                 success: false,
+//                 data: null,
+//                 message: "Invalid Refress Token"
+//             })
+//         }
 
-        if (!refreshTokenCookie) {
-            return res.status(400).json({
-                success: false,
-                data: null,
-                message: "Invalid Refress Token"
-            })
-        }
+//         const decoded =await jwt.verify(refreshTokenCookie, process.env.REFRESH_SECRET)
+//         console.log("decoded", decoded);
 
-        const decoded = jwt.verify(refreshTokenCookie, process.env.REFRESH_SECRET)
-        console.log("decoded", decoded);
+//         const user = await Users.findById(decoded._id)
+//         console.log("User User", user);
 
-        const user = await Users.findById(decoded._id)
-        console.log("User User", user);
-
-        if (user.refreshToken !== refreshTokenCookie) {
-            return res.status(400).json({
-                success: false,
-                data: null,
-                message: "Token not matched"
-            })
-        }
-        
-
-        const { accessToken, refreshToken } = await generateToken(user._id)
-        console.log("accessToken", accessToken);
-        console.log("refreshToken", refreshToken);
+//         if (user.refreshToken !== refreshTokenCookie) {
+//             return res.status(400).json({
+//                 success: false,
+//                 data: null,
+//                 message: "Token not matched"
+//             })
+//         }
 
 
-        return res
-            .cookie("accessToken", accessToken, { secure: true, httpOnly: true, maxAge: 60 * 60 * 1000 })
-            .cookie("refreshToken", refreshToken, { secure: true, httpOnly: true, maxAge: 24 * 60 * 60 * 1000 })
-            .status(200).
-            json({
-                success: true,
-                data: user,
-                message: "Access Token Added"
-            })
+//         const { accessToken, refreshToken } = await generateToken(user._id)
+//         console.log("accessToken", accessToken);
+//         console.log("refreshToken", refreshToken);
 
 
-    } catch (error) {
-         res.status(500).json({
-            success: false,
-            data: null,
-            message: "Internal server error" + error.message
-        })
-    }
-}
+//         return res
+//             .cookie("accessToken", accessToken, { secure: true, httpOnly: true, maxAge: 60 * 60 * 1000 })
+//             .cookie("refreshToken", refreshToken, { secure: true, httpOnly: true, maxAge: 24 * 60 * 60 * 1000 })
+//             .status(200).
+//             json({
+//                 success: true,
+//                 data: user,
+//                 message: "Access Token Added"
+//             })
+
+
+//     } catch (error) {
+//          res.status(500).json({
+//             success: false,
+//             data: null,
+//             message: "Internal server error" + error.message
+//         })
+//     }
+// }
 
 const login = async (req, res) => {
     try {
@@ -170,7 +173,7 @@ const login = async (req, res) => {
         console.log("refreshToken", refreshToken);
 
 
-
+        const userDetail = await Users.findOne({ email }).select("-password -isVerified -refreshToken")
 
         return res
             .cookie("accessToken", accessToken, { secure: true, httpOnly: true, maxAge: 60 * 60 * 1000 })
@@ -178,7 +181,7 @@ const login = async (req, res) => {
             .status(400).
             json({
                 success: true,
-                data: userExists,
+                data: userDetail,
                 message: "Access Token Added"
             })
 
@@ -194,8 +197,92 @@ const login = async (req, res) => {
     }
 }
 
+const generateNewTokens = async (req, res) => {
+    try {
+
+        const token = req.cookies.refreshToken || req.headers.authorization?.replace("Bearer", "")
+
+        const verifyToken = await jwt.verify(token, process.env.REFRESH_SECRET)
+
+        const user = await Users.findById(verifyToken._id)
+
+        if (token !== user.refreshToken) {
+            return res.status(400).json({
+                success: false,
+                data: null,
+                message: "Invalid Token"
+            })
+        }
+
+        const { accessToken, refreshToken } = await generateToken(user._id)
+
+        const userDetail = await Users.findOne({ email: user.email }).select("-password -isVerified -refreshToken")
+
+
+        return res
+            .cookie("newAccessToken", accessToken, { secure: true, httpOnly: true, maxAge: 60 * 60 * 1000 })
+            .cookie("newRefreshToken", refreshToken, { secure: true, httpOnly: true, maxAge: 24 * 60 * 60 * 1000 })
+            .status(200)
+            .json({
+                success: true,
+                data: userDetail,
+                message: "New Token Generated"
+            })
+
+
+    } catch (error) {
+        return res.status(400).json({
+            success: false,
+            data: null,
+            message: "Internal server error" + error.message
+        })
+    }
+}
+
+const logout = async (req, res) => {
+    try {
+        const { _id } = req.body
+        console.log("_id", _id);
+
+        const user = await Users.findByIdAndUpdate(
+            _id,
+            {
+                $unset: {
+                    refreshToken: 1
+                }
+            },
+            {
+                new: true
+            }
+        )
+
+        console.log("user", user);
+
+
+        return res
+            .clearCookie("accessToken")
+            .clearCookie("refreshToken")
+            .status(200).json({
+                success: true,
+                data: null,
+                message: "Logout Successfully..."
+            })
+
+
+    } catch (error) {
+        return res.status(400).json({
+            success: false,
+            data: null,
+            message: "Internal server error" + error.message
+        })
+    }
+
+}
+
+
 module.exports = {
     register,
     login,
-    generateNewTokens
+    generateNewTokens,
+    logout
 }
