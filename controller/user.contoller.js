@@ -75,10 +75,66 @@ const generateToken = async (_id) => {
 
 
     } catch (error) {
-        throw new error("Token not found" + error)
+        throw new Error("Token not found: " + error.message)
+
     }
 }
 
+
+const generateNewTokens = async (req, res) => {
+    try {
+        const refreshTokenCookie = req.cookies.refreshToken
+        console.log("generateNewTokens refreshToken", refreshTokenCookie);
+
+        //https://mattermost.com/blog/json-web-token-jwt-authentication-in-nodejs-applications/
+
+        if (!refreshTokenCookie) {
+            return res.status(400).json({
+                success: false,
+                data: null,
+                message: "Invalid Refress Token"
+            })
+        }
+
+        const decoded = jwt.verify(refreshTokenCookie, process.env.REFRESH_SECRET)
+        console.log("decoded", decoded);
+
+        const user = await Users.findById(decoded._id)
+        console.log("User User", user);
+
+        if (user.refreshToken !== refreshTokenCookie) {
+            return res.status(400).json({
+                success: false,
+                data: null,
+                message: "Token not matched"
+            })
+        }
+        
+
+        const { accessToken, refreshToken } = await generateToken(user._id)
+        console.log("accessToken", accessToken);
+        console.log("refreshToken", refreshToken);
+
+
+        return res
+            .cookie("accessToken", accessToken, { secure: true, httpOnly: true, maxAge: 60 * 60 * 1000 })
+            .cookie("refreshToken", refreshToken, { secure: true, httpOnly: true, maxAge: 24 * 60 * 60 * 1000 })
+            .status(200).
+            json({
+                success: true,
+                data: user,
+                message: "Access Token Added"
+            })
+
+
+    } catch (error) {
+         res.status(500).json({
+            success: false,
+            data: null,
+            message: "Internal server error" + error.message
+        })
+    }
+}
 
 const login = async (req, res) => {
     try {
@@ -117,14 +173,14 @@ const login = async (req, res) => {
 
 
         return res
-        .cookie("accessToken",accessToken,{secure:true,httpOnly:true,maxAge:60*60*1000})
-        .cookie("refreshToken",refreshToken,{secure:true,httpOnly:true,maxAge:24*60*60*1000})
-        .status(400).
-        json({
-            success: true,
-            data: userExists,
-            message: "Access Token Added"
-        })
+            .cookie("accessToken", accessToken, { secure: true, httpOnly: true, maxAge: 60 * 60 * 1000 })
+            .cookie("refreshToken", refreshToken, { secure: true, httpOnly: true, maxAge: 24 * 60 * 60 * 1000 })
+            .status(400).
+            json({
+                success: true,
+                data: userExists,
+                message: "Access Token Added"
+            })
 
 
 
@@ -140,5 +196,6 @@ const login = async (req, res) => {
 
 module.exports = {
     register,
-    login
+    login,
+    generateNewTokens
 }
