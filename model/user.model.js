@@ -5,7 +5,6 @@ const userSchema = new mongoose.Schema(
 
         name: {
             type: String,
-            required: true,
             trim: true
         },
         email: {
@@ -16,8 +15,9 @@ const userSchema = new mongoose.Schema(
             type: String,
             trim: true,
         },
+        
         number: {
-            type: Number,
+            type: String,
             trim: true,
         },
         otp: {

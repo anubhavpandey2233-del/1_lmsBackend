@@ -9,10 +9,10 @@ const register = async (req, res) => {
     try {
         console.log(req.body);
 
-        const { email, password,number } = req.body
+        const { email, password, number } = req.body
         console.log("emailemailemail", email, password);
 
-        const user = await Users.findOne({ number })
+        const user = await Users.findOne({ email })
         console.log("user", user);
 
         if (user) {
@@ -24,24 +24,24 @@ const register = async (req, res) => {
         }
 
         console.log("Twilio");
-        
+
 
         const hashPassword = await bcrypt.hash(password, 10)
         console.log("hashPassword", hashPassword);
 
         const otp = Math.floor(100000 + Math.random() * 900000);
 
-        const userData = await Users.create({ ...req.body, password: hashPassword, otp: otp,number:number })
+        const userData = await Users.create({ ...req.body, password: hashPassword, otp: otp, number: number })
 
         // await nodeMailer(process.env.APP_GMAIL, email, "Registraion Verification", `Your otp is:${otp}`)
 
         const uData = await Users.find({ email }).select("-password -isVerified")
 
-         
 
-        await twilloMailer(number,process.env.TWILIO_PHONE_NUMBER,`Your otp is:${otp}`)
 
-       return res.status(200).json({
+        await twilloMailer(number, `Your otp is:${otp}`)
+
+        return res.status(200).json({
             success: true,
             data: userData,
             message: "User Created Successfully..."
@@ -49,7 +49,7 @@ const register = async (req, res) => {
 
 
     } catch (error) {
-       return res.status(500).json({
+        return res.status(500).json({
             success: false,
             data: null,
             message: "Internal server error" + error.message
@@ -286,10 +286,156 @@ const logout = async (req, res) => {
 
 }
 
+const forgotPassword = async (req, res) => {
+    try {
+
+        const { email,number,name} = req.body
+        console.log("email", email);
+
+        const user = await Users.findOne({ email })
+        console.log("user email", user);
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                data: null,
+                message: "User not found"
+            })
+        }
+
+        const otp = Math.floor(100000 + Math.random() * 900000);
+        console.log("otp", otp);
+
+
+        await nodeMailer(process.env.APP_GMAIL, email, "Registraion Verification", `Your otp is:${otp}`)
+
+        const update = { otp: otp }
+
+        const userData = await Users.findOneAndUpdate(
+            { email: user.email },
+            update,
+            { new: true }
+        )
+        // .select("-password -otp -isVerified")
+
+
+        console.log("userDatauserDatauserData", userData);
+
+
+        return res.status(200).json({
+            success: true,
+            data: userData,
+            message: "User found"
+        })
+
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            data: null,
+            message: "Internal server error" + error.message
+        })
+
+    }
+
+
+}
+
+const verifyOtp = async (req, res) => {
+    try {
+        const { otp, email } = req.body
+        console.log("otp", otp);
+
+        const user = await Users.findOne({ email })
+        console.log("user otp", user);
+
+        if (otp !== user.otp) {
+            return res.status(500).json({
+                success: false,
+                data: null,
+                message: "Otp not matched..! Please enter correct otp..!"
+            })
+        }
+
+        console.log("All okk");
+
+        // .select("-password -otp -isVerified")
+
+        return res.status(500).json({
+            success: true,
+            data: user,
+            message: "Correct OTP"
+        })
+
+
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            data: null,
+            message: "Internal server error" + error.message
+        })
+
+    }
+}
+
+const changePassword = async (req, res) => {
+    try {
+        const { password, confirm_passord, email } = req.body
+        console.log("password,confirm_passord", password, confirm_passord);
+
+        const user = await Users.findOne({ email })
+        console.log("user email", user);
+
+
+        if (password !== confirm_passord) {
+            return res.status(500).json({
+                success: false,
+                data: null,
+                message: "Confirm password not matched"
+            })
+        }
+        console.log("All okk");
+
+        const NewhashPassword = await bcrypt.hash(password, 10)
+        console.log("hashPassword", NewhashPassword);
+
+        const update = { password: NewhashPassword }
+
+        const userData = await Users.findOneAndUpdate(
+            { email: user.email },
+            update,
+            { new: true }
+        )
+        // .select("-password -otp -isVerified")
+
+
+        console.log("userDatauserDatauserData", userData);
+
+
+        return res.status(200).json({
+            success: true,
+            data: userData,
+            message: "Password Changed Successfully...."
+        })
+
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            data: null,
+            message: "Internal server error" + error.message
+        })
+    }
+}
+
 
 module.exports = {
     register,
     login,
     generateNewTokens,
-    logout
+    logout,
+    forgotPassword,
+    verifyOtp,
+    changePassword
 }

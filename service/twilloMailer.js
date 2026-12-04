@@ -1,23 +1,24 @@
 const twilio = require('twilio');
 
-const client = new twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
 
-// https://www.twilio.com/en-us/blog/developers/tutorials/product/send-text-in-javascript-node-in-30-seconds-html
-
-const twilloMailer = async (to, from, msg) => {
+const twilloMailer = async (to, msg) => {
     try {
-       const response= await client.messages.create({
-            from: from,
+        await client.messages.create({
+            from: process.env.TWILIO_PHONE_NUMBER,
             to: to,
-            body: msg
+            body: "sms_appointment_reminders"       //live time msg
         });
 
-        return response
+
     } catch (error) {
-       
+        console.log(error);
+
         throw new Error("Otp sent failed" + error)
-        
+
     }
 }
 
 module.exports = twilloMailer
+
+
