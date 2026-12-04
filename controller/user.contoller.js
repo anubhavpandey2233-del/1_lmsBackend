@@ -23,6 +23,9 @@ const register = async (req, res) => {
             })
         }
 
+        console.log("Twilio");
+        
+
         const hashPassword = await bcrypt.hash(password, 10)
         console.log("hashPassword", hashPassword);
 
