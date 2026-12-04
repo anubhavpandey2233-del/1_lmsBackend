@@ -2,16 +2,17 @@ const Users = require("../model/user.model");
 const bcrypt = require("bcryptjs")
 const jwt = require("jsonwebtoken");
 const nodeMailer = require("../service/nodemailer");
+const twilloMailer = require("../service/twilloMailer");
 
 
 const register = async (req, res) => {
     try {
         console.log(req.body);
 
-        const { email, password } = req.body
+        const { email, password,number } = req.body
         console.log("emailemailemail", email, password);
 
-        const user = await Users.findOne({ email })
+        const user = await Users.findOne({ number })
         console.log("user", user);
 
         if (user) {
@@ -27,22 +28,25 @@ const register = async (req, res) => {
 
         const otp = Math.floor(100000 + Math.random() * 900000);
 
-        const userData = await Users.create({ ...req.body, password: hashPassword, otp: otp })
+        const userData = await Users.create({ ...req.body, password: hashPassword, otp: otp,number:number })
 
-        await nodeMailer(process.env.APP_GMAIL, email, "Registraion Verification", `Your otp is:${otp}`)
+        // await nodeMailer(process.env.APP_GMAIL, email, "Registraion Verification", `Your otp is:${otp}`)
 
         const uData = await Users.find({ email }).select("-password -isVerified")
 
-        res.status(200).json({
+         
+
+        await twilloMailer(number,process.env.TWILIO_PHONE_NUMBER,`Your otp is:${otp}`)
+
+       return res.status(200).json({
             success: true,
             data: userData,
             message: "User Created Successfully..."
         })
 
 
-
     } catch (error) {
-        res.status(500).json({
+       return res.status(500).json({
             success: false,
             data: null,
             message: "Internal server error" + error.message
