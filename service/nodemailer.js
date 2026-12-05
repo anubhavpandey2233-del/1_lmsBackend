@@ -27,4 +27,6 @@ const nodeMailer = (from,to,sub,msg) => {
 
 module.exports = nodeMailer
 
+
+//npm mailerparse for email
 //twillo for phonemailer
